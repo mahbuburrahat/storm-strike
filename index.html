@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
 <title>Storm Strike</title>
@@ -1877,7 +1880,7 @@ function updateHud(dt){
 /* ---------- flow ---------- */
 const show=(id,v)=>$(id).hidden=!v;
 function ui(){if(state!=='play'&&state!=='dying'&&state!=='pause')document.body.classList.remove('cin');show('menu',state==='menu');show('over',state==='pause'||state==='over');show('hud',state==='play'||state==='dying');show('topbtns',state==='play');
-  $('touch').style.display=touch&&state==='play'?'block':'none'}
+  $('touch').style.display=touch&&state==='play'?'block':'none';if(state!=='play')releaseControls()}
 function start(){initAudio();newRunMusic();reset();state='play';ui();say('MISSION: DESTROY THE ENEMY BASE',3.5);for(const k in keys)keys[k]=false;document.activeElement&&document.activeElement.blur()}
 function pause(){setScrape(0);stopRadio();if(state==='play'){state='pause';$('otitle').innerHTML='Game<span>paused</span>';$('ostats').textContent='Score '+Math.round(S.score);$('again').textContent='RESTART';show('resume',true);ui()}
   else if(state==='pause'){state='play';ui();document.activeElement&&document.activeElement.blur()}}
@@ -1891,7 +1894,7 @@ function toggleView(){fp=!fp;store.set('ss_fp',fp?'1':'0');labels()}
 const HELP={how:`<b>W / S</b> or <b>↑ / ↓</b> : climb / dive<br><b>A / D</b> or <b>← / →</b> : turn left / right<br><b>Space</b> or left click : gun<br><b>F</b> or right click : missile (locks on when the box turns orange)<br><b>X</b> : flares to escape enemy missiles<br><b>B</b> : big bomb, only for enemy camps<br><b>Shift</b> : boost &nbsp; <b>C</b> : slow down<br><b>V</b> : first / third person &nbsp; <b>P</b> : pause &nbsp; <b>M</b> : mute<br>On a phone: stick on the left, buttons on the right.`,
   about:`<b>Storm Strike</b><br>A 3D fighter jet combat mission over canyons, forests, a river city, ocean, desert, snow peaks and volcano lands. Bomb the enemy camps. Destroy ground cannons, missile launchers, warships, enemy jets and heavy bombers while dodging their fire. The farther you fly, the tougher the battle gets.`};
 let helpOpen='';
-for(const id of['how','about'])$(id).onclick=()=>{helpOpen=helpOpen===id?'':id;$('helpbox').innerHTML=HELP[helpOpen]||'';show('helpbox',!!helpOpen)};
+for(const id of['how','about'])$(id).onclick=()=>{helpOpen=helpOpen===id?'':id;$('helpbox').innerHTML=(HELP[helpOpen]||'').replace(mobile?'stick on the left':'\0','arrows on the left');show('helpbox',!!helpOpen)};
 $('play').onclick=start;$('again').onclick=start;$('resume').onclick=pause;$('home').onclick=goHome;$('bPause').onclick=pause;$('bView').onclick=()=>{toggleView();$('bView').blur()};
 $('view').onclick=toggleView;
 $('map').onclick=()=>{mapStart=(mapStart+1)%NB_;store.set('ss_map',mapStart);labels();removeCamp();clearChunks();updateChunks(P.pos,999);camCut=true};
@@ -2069,6 +2072,74 @@ function frame(t){
   render();
   /* lower graphics once if the device is slow */
   if(!autoDone&&state==='play'&&raw<.5){fpsAcc+=raw;fpsN++;if(fpsAcc>6){if(fpsN/fpsAcc<28&&qi>0){qi--;labels();resize();say('GRAPHICS: '+QUAL[qi].name.toUpperCase())}fpsAcc=0;fpsN=0}}}
+
+/* ---------- mobile gaming mode: phones and tablets only; a computer never runs any of this ---------- */
+const mobile=touch&&(matchMedia('(hover:none)').matches||/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent));
+let releaseControls=()=>{};
+if(mobile){
+  document.body.classList.add('mobile');
+  const css=document.createElement('style');css.textContent=`
+body.mobile{--u:clamp(44px,15vmin,68px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body.mobile #stick{display:none}
+#dpad{position:absolute;left:calc(12px + var(--sl));bottom:calc(10px + var(--sb));width:calc(var(--u)*3.15);height:calc(var(--u)*3.15);pointer-events:auto;touch-action:none}
+#dpad div{position:absolute;width:calc(var(--u)*1.05);height:calc(var(--u)*1.05);display:flex;align-items:center;justify-content:center;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font-size:calc(var(--u)*.42)}
+#dpad [data-k=ArrowUp]{left:33.33%;top:0}#dpad [data-k=ArrowDown]{left:33.33%;bottom:0}#dpad [data-k=ArrowLeft]{left:0;top:33.33%}#dpad [data-k=ArrowRight]{right:0;top:33.33%}
+#dpad div.on,body.mobile #btns button.on,body.mobile #topbtns button:active{background:rgba(255,177,59,.55);border-color:var(--amber)}
+body.mobile #btns{position:absolute;display:block;right:calc(12px + var(--sr));bottom:calc(10px + var(--sb));width:calc(var(--u)*2.6);height:calc(var(--u)*3.45);pointer-events:none}
+body.mobile #btns button{position:absolute;pointer-events:auto;touch-action:none;width:var(--u);height:var(--u);border-radius:50%;padding:0;font-size:calc(var(--u)*.2);letter-spacing:.03em;border-width:1.5px;line-height:1.1}
+body.mobile #btns [data-k=Space]{width:calc(var(--u)*1.45);height:calc(var(--u)*1.45);right:0;bottom:0;font-size:calc(var(--u)*.3);border-color:var(--amber)}
+body.mobile #btns [data-k=KeyF]{right:calc(var(--u)*1.6);bottom:calc(var(--u)*.05)}
+body.mobile #btns [data-k=ShiftLeft]{right:calc(var(--u)*1.3);bottom:calc(var(--u)*1.25)}
+body.mobile #btns [data-k=KeyX]{right:calc(var(--u)*.1);bottom:calc(var(--u)*1.65)}
+body.mobile #btns [data-k=KeyB]{right:calc(var(--u)*1.2);bottom:calc(var(--u)*2.45)}
+body.mobile #topbtns{left:auto;transform:none;right:calc(12px + var(--sr));top:96px;gap:8px}
+body.mobile #topbtns button{width:44px;height:44px;border-radius:50%;padding:0;font-size:9px;touch-action:none}
+body.mobile #radar{width:calc(var(--u)*1.5);height:calc(var(--u)*1.5);right:auto;left:50%;transform:translateX(-50%);bottom:calc(6px + var(--sb));opacity:.85}
+#rotate{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#070c14}
+#rotate i{width:54px;height:92px;border:3px solid var(--amber);border-radius:10px;animation:turn 2.2s ease-in-out infinite}
+#rotate b{font-size:22px;letter-spacing:.08em}#rotate span{color:var(--dim);font-size:14px;line-height:1.6;max-width:300px}
+body.mobile:not(.cin) #msg{top:max(112px,33%);font-size:clamp(13px,4.6vmin,20px);letter-spacing:.12em;padding:0 12px}
+@keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media(orientation:portrait){#rotate{display:flex}}`;
+  document.head.appendChild(css);
+  const pad=document.createElement('div');pad.id='dpad';
+  pad.innerHTML=[['ArrowUp','▲','Up'],['ArrowLeft','◀','Left'],['ArrowRight','▶','Right'],['ArrowDown','▼','Down']].map(a=>`<div data-k="${a[0]}" aria-label="${a[2]}">${a[1]}&#xFE0E;</div>`).join('');
+  $('touch').appendChild(pad);
+  $('bView').textContent='VIEW';$('bPause').textContent='PAUSE';
+  const rot=document.createElement('div');rot.id='rotate';
+  rot.innerHTML='<i></i><b>ROTATE YOUR PHONE</b><span>Turn it sideways to play. If it does not turn, switch on auto-rotate in your phone settings.</span><button id="full">FULL SCREEN</button>';
+  document.body.appendChild(rot);
+  /* full screen and landscape lock need a tap; where the browser has neither, the rotate screen does the job */
+  const goFull=()=>{try{const d=document.documentElement,req=d.requestFullscreen||d.webkitRequestFullscreen;
+    const lock=()=>{try{const p=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');p&&p.catch(()=>{})}catch(e){}};
+    if(!req||document.fullscreenElement||document.webkitFullscreenElement){lock();return}
+    const p=req.call(d,{navigationUI:'hide'});p&&p.then?p.then(lock).catch(()=>{}):lock()}catch(e){}};
+  $('full').addEventListener('click',goFull);
+  for(const id of['play','again','resume'])$(id).addEventListener('click',goFull);
+  /* arrows: every finger is tracked on its own, so it can slide between arrows; near a corner two arrows count */
+  const arrows=[...pad.children],fingers=new Map();
+  const sync=()=>{const held=new Set();
+    for(const p of fingers.values())for(const a of arrows){const r=a.getBoundingClientRect(),m=r.width*.22;
+      if(p.x>r.left-m&&p.x<r.right+m&&p.y>r.top-m&&p.y<r.bottom+m)held.add(a)}
+    for(const a of arrows){const on=held.has(a),k=a.dataset.k;a.classList.toggle('on',on);if(on&&!keys[k])tap[k]=true;keys[k]=on;if(!on)delete tap[k]}};
+  const put=e=>{fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});sync()},drop=e=>{if(fingers.delete(e.pointerId))sync()};
+  pad.addEventListener('pointerdown',e=>{e.preventDefault();try{pad.setPointerCapture(e.pointerId)}catch(x){}put(e)});
+  pad.addEventListener('pointermove',e=>{if(fingers.has(e.pointerId))put(e)});
+  for(const ev of['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(ev,drop);
+  /* action buttons: held while any finger is on them */
+  const acts=[...document.querySelectorAll('#btns button')].map(b=>{const k=b.dataset.k,ids=new Set();
+    const up=e=>{ids.delete(e.pointerId);if(!ids.size){keys[k]=false;b.classList.remove('on')}};
+    b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(x){}ids.add(e.pointerId);keys[k]=tap[k]=true;b.classList.add('on')};
+    b.onpointerup=b.onpointercancel=b.onlostpointercapture=up;
+    return()=>{ids.clear();keys[k]=false;b.classList.remove('on')}});
+  releaseControls=()=>{fingers.clear();sync();acts.forEach(f=>f())};
+  /* no page zoom or scroll gestures over the game */
+  for(const ev of['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+  document.addEventListener('touchmove',e=>{if(!e.target.closest('.panel'))e.preventDefault()},{passive:false});
+  /* upright phone: pause the fight and let go of every control */
+  const turned=()=>{if(innerHeight>innerWidth&&state==='play')pause();setTimeout(resize,250)};
+  addEventListener('resize',()=>{if(innerHeight>innerWidth&&state==='play')pause()});
+  addEventListener('orientationchange',turned)}
 
 try{
   resize();labels();bestText();
